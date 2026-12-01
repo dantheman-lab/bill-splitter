@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import ThemeToggle from "./ThemeToggle";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import AppShell from "./AppShell";
+import { getSupabase } from "@/lib/supabase";
 import { computeSplit, formatCents, toCents, type Item, type Person } from "@/lib/split";
 
 const TIP_PRESETS = [0, 15, 18, 20, 25];
@@ -15,6 +17,18 @@ const starterPeople: Person[] = [
 ];
 
 export default function Home() {
+  return (
+    <AppShell>
+      <Calculator />
+    </AppShell>
+  );
+}
+
+function Calculator() {
+  const [splitName, setSplitName] = useState("");
+  const [saveState, setSaveState] = useState<
+    { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string }
+  >({ kind: "idle" });
   const [mode, setMode] = useState<"even" | "items">("even");
   const [bill, setBill] = useState("");
   const [tax, setTax] = useState("");
@@ -85,6 +99,45 @@ export default function Home() {
 
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name.trim() || "Unnamed";
 
+  const save = async () => {
+    setSaveState({ kind: "saving" });
+    const record = {
+      name: splitName.trim(),
+      mode,
+      subtotal_cents: result.subtotal,
+      tax_cents: result.tax,
+      tip_cents: result.tip,
+      tip_percent: tipPercent,
+      total_cents: result.total,
+      people: result.shares.map((s) => ({
+        name: nameOf(s.personId),
+        subtotal: s.subtotal,
+        tax: s.tax,
+        tip: s.tip,
+        total: s.total,
+      })),
+      items:
+        mode === "items"
+          ? items.map((it) => ({
+              name: it.name.trim() || "Item",
+              price_cents: toCents(it.price),
+              shared_by: it.sharedBy.map(nameOf),
+            }))
+          : [],
+    };
+    const { error } = await getSupabase().from("splits").insert(record);
+    if (error) setSaveState({ kind: "error", message: error.message });
+    else {
+      setSaveState({ kind: "saved" });
+      setSplitName("");
+    }
+  };
+
+  // Editing the bill after a save clears the "Saved" message.
+  useEffect(() => {
+    setSaveState((s) => (s.kind === "saved" || s.kind === "error" ? { kind: "idle" } : s));
+  }, [mode, people, items, bill, tax, tipPercent, tipOnPreTax]);
+
   return (
     <main className="wrap">
       <header className="top">
@@ -92,12 +145,9 @@ export default function Home() {
           <h1>Bill Splitter</h1>
           <p className="sub">Add the bill, tax and tip — see who owes what.</p>
         </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <button className="ghost" onClick={reset}>
-            Reset
-          </button>
-        </div>
+        <button className="ghost" onClick={reset}>
+          Reset
+        </button>
       </header>
 
       <div className="grid">
@@ -308,6 +358,36 @@ export default function Home() {
               </li>
             ))}
           </ul>
+
+          <div className="save">
+            <label className="field">
+              <span>Name this split (optional)</span>
+              <input
+                placeholder="e.g. Friday dinner"
+                value={splitName}
+                maxLength={80}
+                onChange={(e) => setSplitName(e.target.value)}
+              />
+            </label>
+            <button
+              className="primary"
+              onClick={save}
+              disabled={result.total === 0 || saveState.kind === "saving"}
+              title={result.total === 0 ? "Enter an amount first" : undefined}
+            >
+              {saveState.kind === "saving" ? "Saving…" : "Save to history"}
+            </button>
+            {saveState.kind === "saved" && (
+              <p className="ok" role="status">
+                Saved. <Link href="/history">View history →</Link>
+              </p>
+            )}
+            {saveState.kind === "error" && (
+              <p className="error" role="alert">
+                Couldn’t save: {saveState.message}
+              </p>
+            )}
+          </div>
         </aside>
       </div>
     </main>
