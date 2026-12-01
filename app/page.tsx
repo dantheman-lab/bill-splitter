@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import ThemeToggle from "./ThemeToggle";
 import { computeSplit, formatCents, toCents, type Item, type Person } from "@/lib/split";
 
 const TIP_PRESETS = [0, 15, 18, 20, 25];
@@ -91,9 +92,12 @@ export default function Home() {
           <h1>Bill Splitter</h1>
           <p className="sub">Add the bill, tax and tip — see who owes what.</p>
         </div>
-        <button className="ghost" onClick={reset}>
-          Reset
-        </button>
+        <div className="top-actions">
+          <ThemeToggle />
+          <button className="ghost" onClick={reset}>
+            Reset
+          </button>
+        </div>
       </header>
 
       <div className="grid">

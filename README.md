@@ -1,6 +1,6 @@
 # Bill Splitter
 
-A simple Next.js app for splitting a bill, tax and tip between people. No login, no backend — everything runs in your browser.
+A simple Next.js app for splitting a bill, tax and tip between people. No login, no backend — everything runs in your browser. Includes light and dark themes (follows your system setting; the toggle remembers your choice).
 
 ## Run it locally
 
